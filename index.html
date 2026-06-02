@@ -1,0 +1,634 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { Camera, AlertTriangle, CheckCircle, XCircle, Clock, List, ChevronLeft, ChevronRight, Send, Video } from 'lucide-react';
+
+// GANTI URL INI DENGAN URL WEB APP GOOGLE APPS SCRIPT ANDA
+const GOOGLE_SHEET_URL = "https://script.google.com/macros/s/AKfycbxyz.../exec"; 
+
+// 50 Soal Bahasa Lampung Kelas 7 (Kurikulum Merdeka)
+const QUESTIONS = [
+  { q: "Jumlah induk huruf penyusun Aksara Lampung (Kaganga) adalah...", o: ["18", "19", "20", "21"], a: "20", e: "Aksara Lampung memiliki 20 induk huruf dasar (kelabai surat)." },
+  { q: "Arah penulisan Aksara Lampung yang benar adalah dari...", o: ["Kanan ke kiri", "Kiri ke kanan", "Atas ke bawah", "Bawah ke atas"], a: "Kiri ke kanan", e: "Seperti huruf Latin, Aksara Lampung ditulis dari kiri ke kanan." },
+  { q: "Anak huruf aksara Lampung yang letaknya di atas huruf disebut...", o: ["Bicek", "Tekelubang", "Kelenniah", "Semua benar"], a: "Semua benar", e: "Bicek (e), tekelubang (ng), dan kelenniah (ah) semuanya terletak di atas induk huruf." },
+  { q: "Tanda baca mati (pemati huruf) dalam aksara Lampung disebut...", o: ["Nengen", "Bitan", "Rejenjung", "Tekelubang"], a: "Nengen", e: "Nengen adalah tanda untuk mematikan vokal pada induk huruf terakhir (konsonan mati)." },
+  { q: "Suku asli yang mendiami provinsi Lampung dibedakan menjadi dua kelompok adat besar, yaitu...", o: ["Pepadun dan Saibatin", "Sunda dan Jawa", "Ogan dan Semendo", "Krui dan Melayu"], a: "Pepadun dan Saibatin", e: "Masyarakat adat Lampung terbagi atas dua kelompok besar: Pepadun (pedalaman) dan Saibatin (pesisir)." },
+  { q: "Kata ganti orang pertama tunggal 'Saya' dalam dialek A (Api) adalah...", o: ["Nyak", "Niku", "Kuti", "Tiyan"], a: "Nyak", e: "'Nyak' berarti 'Saya' dalam dialek A. (Sedangkan dialek O menggunakan 'Nyak' atau 'Ikam')." },
+  { q: "Kata ganti orang kedua tunggal 'Kamu' dalam bahasa Lampung adalah...", o: ["Nyak", "Niku", "Gham", "Puskam"], a: "Niku", e: "'Niku' berarti Kamu/Engkau." },
+  { q: "'Gham' merupakan kata ganti yang berarti...", o: ["Kami/Kita", "Mereka", "Dia", "Kalian"], a: "Kami/Kita", e: "'Gham' (dialek A) atau 'Ram' (dialek O) berarti Kita atau Kami." },
+  { q: "Falsafah hidup masyarakat Lampung disebut...", o: ["Piil Pesenggiri", "Siger", "Tapis", "Sakai Sambayan"], a: "Piil Pesenggiri", e: "Piil Pesenggiri adalah harga diri dan falsafah hidup masyarakat Lampung." },
+  { q: "Salah satu pilar Piil Pesenggiri adalah 'Nemui Nyimah' yang artinya...", o: ["Gotong royong", "Ramah dan terbuka menyambut tamu", "Bekerja keras", "Menjaga nama baik"], a: "Ramah dan terbuka menyambut tamu", e: "Nemui (bertamu) Nyimah (memberi/ramah), berarti sikap suka bersilaturahmi dan memuliakan tamu." },
+  { q: "Pilar 'Sakai Sambayan' dalam budaya Lampung bermakna...", o: ["Tolong menolong/gotong royong", "Pemberani", "Sopan santun", "Tanggung jawab"], a: "Tolong menolong/gotong royong", e: "Sakai Sambayan mencerminkan semangat tolong-menolong dan gotong royong antar warga." },
+  { q: "'Nengah Nyappur' memiliki makna...", o: ["Berbaur dan bersosialisasi", "Mengurung diri", "Suka memberi", "Menjaga jarak"], a: "Berbaur dan bersosialisasi", e: "Nengah (ke tengah) Nyappur (berbaur), maknanya mudah bersosialisasi di tengah masyarakat." },
+  { q: "Juluk-Adok adalah pilar budaya Lampung yang berkaitan dengan...", o: ["Pemberian gelar adat", "Pernikahan", "Tarian daerah", "Alat musik"], a: "Pemberian gelar adat", e: "Juluk (gelar saat muda) and Adok (gelar setelah menikah/diangkat adat)." },
+  { q: "Mahkota pengantin wanita khas adat Lampung disebut...", o: ["Tapis", "Siger", "Kopiah", "Tanjak"], a: "Siger", e: "Siger adalah mahkota keagungan budaya Lampung yang biasanya berwarna emas." },
+  { q: "Kain tenun tradisional masyarakat Lampung adalah...", o: ["Songket", "Batik", "Tapis", "Ulos"], a: "Tapis", e: "Kain Tapis adalah kain tenun khas Lampung yang dihiasi sulaman benang emas." },
+  { q: "Apa bahasa Lampungnya 'Makan'?", o: ["Mengan", "Turu", "Lapah", "Cawa"], a: "Mengan", e: "'Mengan' berarti makan." },
+  { q: "Apa arti kata 'Lapah' dalam bahasa Indonesia?", o: ["Berjalan/Pergi", "Duduk", "Tidur", "Makan"], a: "Berjalan/Pergi", e: "'Lapah' berarti berjalan atau pergi." },
+  { q: "Apa bahasa Lampungnya 'Rumah'?", o: ["Lamban/Nuwo", "Kajong", "Sekolah", "Pasar"], a: "Lamban/Nuwo", e: "'Lamban' (dialek A) atau 'Nuwo' (dialek O) berarti Rumah." },
+  { q: "Sapaan untuk kakek dalam bahasa Lampung (umumnya) adalah...", o: ["Tamong / Datuk", "Kajong", "Kelama", "Kelik"], a: "Tamong / Datuk", e: "'Tamong' atau 'Datuk' adalah panggilan untuk kakek." },
+  { q: "Sapaan untuk nenek dalam bahasa Lampung adalah...", o: ["Kajong / Nenek", "Umpu", "Anak", "Kemaman"], a: "Kajong / Nenek", e: "Kajong (atau mbai) merujuk pada nenek atau perempuan tua." },
+  { q: "Berapa lekukan pada Siger Pepadun?", o: ["5", "7", "9", "11"], a: "9", e: "Siger Pepadun memiliki 9 lekukan (ruji) melambangkan 9 marga." },
+  { q: "Berapa lekukan pada Siger Saibatin?", o: ["5", "7", "9", "11"], a: "7", e: "Siger Saibatin (Pesisir) memiliki 7 lekukan melambangkan 7 adok/gelar." },
+  { q: "Salah satu tarian adat untuk menyambut tamu agung di Lampung adalah...", o: ["Tari Sigeh Penguten", "Tari Piring", "Tari Jaipong", "Tari Kecak"], a: "Tari Sigeh Penguten", e: "Tari Sigeh Penguten (Tari Sembah) adalah tari penyambutan tamu di Lampung." },
+  { q: "Alat musik tradisional tiup dari Lampung adalah...", o: ["Serdam", "Angklung", "Sasando", "Gamelan"], a: "Serdam", e: "Serdam adalah alat musik tiup sejenis seruling bambu dengan nada khas Lampung." },
+  { q: "Gitar berdawai tradisional khas Lampung yang sering dimainkan dengan pantun adalah...", o: ["Gambus", "Kecapi", "Gamolan", "Cetiek"], a: "Gambus", e: "Gambus Lunik adalah gitar tradisional yang sering mengiringi lagu/pantun." },
+  { q: "Puisi tradisional Lampung yang digunakan oleh pemudi-pemuda saat bersahut-sahutan disebut...", o: ["Pantun/Seganing", "Mantra", "Gurindam", "Syair"], a: "Pantun/Seganing", e: "Seganing/pisaan adalah bentuk puisi lama/pantun khas Lampung." },
+  { q: "Apa arti dari 'Napi kaba?' atau 'Nyak udi?'", o: ["Apa kabar?", "Mau kemana?", "Sedang apa?", "Siapa itu?"], a: "Apa kabar?", e: "Napi kaba / Api Kabar berarti menanyakan kabar (Apa kabar)." },
+  { q: "Gunung tertinggi di provinsi Lampung adalah...", o: ["Gunung Pesagi", "Gunung Rajabasa", "Gunung Tanggamus", "Gunung Krakatau"], a: "Gunung Pesagi", e: "Gunung Pesagi di Lampung Barat adalah puncak tertinggi di Lampung." },
+  { q: "Danau vulkanik yang terkenal di Lampung dan menjadi wisata alam adalah...", o: ["Danau Ranau", "Danau Toba", "Danau Singkarak", "Danau Poso"], a: "Danau Ranau", e: "Danau Ranau berbatasan dengan Sumsel dan terletak di Lampung Barat." },
+  { q: "Panggilan untuk saudara laki-laki dari ayah (Paman) adalah...", o: ["Kemaman", "Kelama", "Keminan", "Kelik"], a: "Kemaman", e: "Kemaman adalah paman dari pihak ayah." },
+  { q: "Panggilan untuk saudara perempuan dari ayah (Bibi) adalah...", o: ["Keminan", "Kelama", "Kemaman", "Kajong"], a: "Keminan", e: "Keminan adalah bibi dari pihak ayah." },
+  { q: "Panggilan untuk saudara laki-laki dari ibu (Paman) adalah...", o: ["Kelama", "Kemaman", "Keminan", "Umpu"], a: "Kelama", e: "Kelama adalah paman dari pihak ibu." },
+  { q: "Panggilan untuk cucu dalam bahasa Lampung adalah...", o: ["Umpu", "Anak", "Kelama", "Kemaman"], a: "Umpu", e: "'Umpu' berarti cucu." },
+  { q: "Berdasarkan dialeknya, Bahasa Lampung dibagi menjadi...", o: ["A dan O", "E dan O", "A dan E", "O dan U"], a: "A dan O", e: "Dialek Api (A) dan dialek Nyo (O)." },
+  { q: "Arti kata 'Sikindua' atau 'Sikam' adalah...", o: ["Saya (halus)", "Dia", "Mereka", "Kalian"], a: "Saya (halus)", e: "Sikam/Sikindua adalah bentuk sopan/halus untuk 'Saya'." },
+  { q: "Ibukota Provinsi Lampung adalah...", o: ["Bandar Lampung", "Metro", "Kotabumi", "Liwa"], a: "Bandar Lampung", e: "Bandar Lampung adalah ibukota provinsi." },
+  { q: "Taman Nasional yang terkenal dengan konservasi Gajah di Lampung adalah...", o: ["Way Kambas", "Bukit Barisan Selatan", "Ujung Kulon", "Baluran"], a: "Way Kambas", e: "Taman Nasional Way Kambas di Lampung Timur terkenal untuk konservasi gajah." },
+  { q: "Anak huruf 'Bitan' menghasilkan bunyi vokal...", o: ["U dan O", "I dan E", "A dan I", "O dan E"], a: "U dan O", e: "Bitan di bawah (U) dan Bitan di atas (O)." },
+  { q: "Tanda baca 'Kelenniah' menggantikan bunyi...", o: ["Ah", "Ng", "R", "N"], a: "Ah", e: "Kelenniah menghasilkan bunyi 'ah'." },
+  { q: "Tanda baca 'Tekelubang' menghasilkan bunyi...", o: ["Ng", "Ah", "Ar", "An"], a: "Ng", e: "Tekelubang di atas huruf menghasilkan konsonan mati 'ng'." },
+  { q: "Kalimat 'Nyak haga lapah mit pasar' berarti...", o: ["Saya mau pergi ke pasar", "Saya mau makan", "Saya baru pulang", "Saya sedang tidur"], a: "Saya mau pergi ke pasar", e: "Nyak (Saya), haga (mau), lapah (pergi), mit (ke), pasar (pasar)." },
+  { q: "Kalimat 'Niku lagi nyapi?' berarti...", o: ["Kamu sedang apa?", "Kamu mau kemana?", "Siapa namamu?", "Dimana rumahmu?"], a: "Kamu sedang apa?", e: "Niku (kamu), lagi nyapi/api (sedang apa)." },
+  { q: "Makanan khas Lampung yang terbuat dari ikan fermentasi dan sambal dinamakan...", o: ["Seruit", "Rendang", "Pempek", "Gudeg"], a: "Seruit", e: "Seruit adalah makanan khas Lampung berupa ikan dan sambal terasi dicampur mangga/tempoyak." },
+  { q: "Pakaian adat pria Lampung biasanya dilengkapi dengan ikat kepala yang disebut...", o: ["Kikat/Tanjak", "Blangkon", "Peci", "Udeng"], a: "Kikat/Tanjak", e: "Kikat atau Tanjak adalah penutup kepala pria adat Lampung." },
+  { q: "Senjata tradisional khas Lampung adalah...", o: ["Terapang/Payan", "Keris", "Mandau", "Rencong"], a: "Terapang/Payan", e: "Terapang (keris khas) dan Payan (tombak) adalah senjata khas Lampung." },
+  { q: "Huruf pertama dan kedua dalam aksara Kaganga adalah...", o: ["Ka dan Ga", "Pa dan Ba", "Ma dan Na", "Ta dan Da"], a: "Ka dan Ga", e: "Urutannya: Ka, Ga, Nga, Pa, Ba, dsb." },
+  { q: "Makna warna putih pada bendera adat Sang Saka Ruwa Jurai adalah melambangkan...", o: ["Kesucian", "Keberanian", "Kekayaan", "Kemakmuran"], a: "Kesucian", e: "Putih umumnya melambangkan kesucian dan niat baik." },
+  { q: "Kata 'Muli' dalam masyarakat adat Lampung merujuk kepada...", o: ["Gadis/Perempuan belum menikah", "Pemuda/Laki-laki", "Ibu-ibu", "Bapak-bapak"], a: "Gadis/Perempuan belum menikah", e: "Muli berarti gadis muda." },
+  { q: "Kata 'Menganai' merujuk kepada...", o: ["Pemuda bujang", "Gadis", "Kakek", "Nenek"], a: "Pemuda bujang", e: "Menganai berarti laki-laki muda/bujang." },
+  { q: "Menjaga sopan santun dan tata krama dalam pergaulan Lampung sangat dipengaruhi oleh pilar...", o: ["Piil Pesenggiri", "Cangget", "Tari sigeh", "Bedana"], a: "Piil Pesenggiri", e: "Piil Pesenggiri adalah inti tata krama masyarakat Lampung." }
+];
+
+export default function App() {
+  const [step, setStep] = useState('form'); // form, exam, result
+  const [student, setStudent] = useState({ name: '', class: '7 A' });
+  const [answers, setAnswers] = useState({});
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [warnings, setWarnings] = useState(0);
+  const [violationLogs, setViolationLogs] = useState([]);
+  const [timeLeft, setTimeLeft] = useState(90 * 60); // 90 menit
+  const [showList, setShowList] = useState(false);
+  const [isCameraActive, setIsCameraActive] = useState(false);
+  
+  // Camera & Recording references
+  const videoRef = useRef(null);
+  const mediaRecorderRef = useRef(null);
+  const recordedChunksRef = useRef([]);
+  const streamRef = useRef(null);
+
+  // Anti-cheat (Visibility Change)
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (document.hidden && step === 'exam') {
+        const newWarnings = warnings + 1;
+        setWarnings(newWarnings);
+        const timeLog = new Date().toLocaleTimeString();
+        setViolationLogs(prev => [...prev, `Ganti tab/keluar aplikasi pukul ${timeLog}`]);
+        
+        if (newWarnings >= 3) {
+          alert("PERINGATAN MAKSIMAL (3 KALI)! Anda telah melanggar aturan ujian sebanyak 3 kali. Ujian otomatis diselesaikan.");
+          handleFinishExam(true);
+        } else {
+          alert(`PERINGATAN KECURANGAN (${newWarnings}/3)!\nAnda dilarang keluar dari halaman ujian atau berpindah tab. Jika mencapai 3 kali, ujian akan selesai otomatis.`);
+        }
+      }
+    };
+
+    window.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => window.removeEventListener("visibilitychange", handleVisibilityChange);
+  }, [step, warnings]);
+
+  // Timer Countdown
+  useEffect(() => {
+    let timer;
+    if (step === 'exam' && timeLeft > 0) {
+      timer = setInterval(() => {
+        setTimeLeft(prev => prev - 1);
+      }, 1000);
+    } else if (timeLeft <= 0 && step === 'exam') {
+      alert("Waktu Ujian Habis! Jawaban Anda otomatis dikumpulkan.");
+      handleFinishExam(true);
+    }
+    return () => clearInterval(timer);
+  }, [step, timeLeft]);
+
+  // Format Waktu ke Menit & Detik
+  const formatTime = (seconds) => {
+    const m = Math.floor(seconds / 60).toString().padStart(2, '0');
+    const s = (seconds % 60).toString().padStart(2, '0');
+    return `${m}:${s}`;
+  };
+
+  // Fungsi Inisialisasi Kamera secara Asinkronus (Tidak menghalangi alur UI Utama)
+  const initCameraInBackground = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          width: { ideal: 240, max: 480 },
+          height: { ideal: 180, max: 360 },
+          frameRate: { ideal: 10, max: 15 } // Frame rate rendah agar hemat RAM & CPU
+        },
+        audio: false
+      });
+      streamRef.current = stream;
+      setIsCameraActive(true);
+      
+      // Setup MediaRecorder
+      let mediaRecorder;
+      try {
+        mediaRecorder = new MediaRecorder(stream, { 
+          mimeType: 'video/webm', 
+          videoBitsPerSecond: 60000 // Bitrate sangat kecil agar hemat ruang penyimpanan
+        });
+      } catch (e) {
+        try {
+          mediaRecorder = new MediaRecorder(stream); 
+        } catch (err2) {
+          console.log("MediaRecorder tidak didukung perangkat ini.", err2);
+        }
+      }
+
+      if (mediaRecorder) {
+        mediaRecorderRef.current = mediaRecorder;
+        mediaRecorder.ondataavailable = (e) => {
+          if (e.data.size > 0) {
+            recordedChunksRef.current.push(e.data);
+          }
+        };
+
+        mediaRecorder.onstop = () => {
+          if (recordedChunksRef.current.length > 0) {
+            const blob = new Blob(recordedChunksRef.current, { type: 'video/webm' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.style.display = 'none';
+            a.href = url;
+            a.download = `Rekaman_Ujian_${student.name.replace(/\s+/g, '_')}_${student.class}.webm`;
+            document.body.appendChild(a);
+            a.click();
+            URL.revokeObjectURL(url);
+          }
+        };
+
+        // Merekam dalam fragmen kecil berkala
+        mediaRecorder.start(5000);
+      }
+
+      // Pasang stream ke elemen video setelah komponen render ulang
+      setTimeout(() => {
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+        }
+      }, 800);
+
+    } catch (err) {
+      console.warn("Kamera bermasalah atau izin ditolak:", err);
+      setViolationLogs(prev => [...prev, "Ujian dikerjakan tanpa akses/izin kamera aktif (Perangkat tidak mendukung atau izin diblokir)"]);
+    }
+  };
+
+  const startExam = () => {
+    if (!student.name.trim()) {
+      alert("Nama wajib diisi sebelum memulai ujian!");
+      return;
+    }
+    
+    // MASUK LANGSUNG KE HALAMAN UJIAN TANPA MENUNGGU PERSETUJUAN KAMERA (Sangat Ringan & Bebas Bug)
+    setStep('exam');
+
+    // Jalankan kamera di latar belakang
+    initCameraInBackground();
+
+    // Minta Layar Penuh secara aman
+    try {
+      if (document.documentElement.requestFullscreen) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      }
+    } catch (e) {
+      console.log("Browser memblokir permintaan Layar Penuh otomatis.");
+    }
+  };
+
+  const handleSelectAnswer = (ans) => {
+    setAnswers(prev => ({ ...prev, [currentIndex]: ans }));
+  };
+
+  // Fungsi mengakhiri ujian dengan pengecekan soal belum terjawab
+  const handleFinishExam = (isForced = false) => {
+    if (!isForced) {
+      // Hitung jumlah soal yang belum diisi
+      const answeredCount = Object.keys(answers).filter(key => answers[key] !== undefined && answers[key] !== null).length;
+      const unansweredCount = QUESTIONS.length - answeredCount;
+
+      if (unansweredCount > 0) {
+        const confirmSubmit = window.confirm(
+          `PERINGATAN!\n\nMasih ada ${unansweredCount} soal yang BELUM ANDA KERJAKAN.\n\nApakah Anda yakin ingin tetap MENYELESAIKAN ujian sekarang juga?\n(Soal kosong otomatis bernilai salah/0 poin).`
+        );
+        if (!confirmSubmit) return; // Batalkan submit jika menekan Batal
+      } else {
+        const confirmSubmit = window.confirm("Apakah Anda yakin ingin menyelesaikan ujian sekarang? Jawaban Anda akan langsung dikirim.");
+        if (!confirmSubmit) return;
+      }
+    }
+
+    // Hentikan Perekaman Kamera (jika aktif)
+    try {
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+        mediaRecorderRef.current.stop();
+      }
+    } catch (err) {
+      console.log("Gagal menghentikan perekam:", err);
+    }
+
+    // Hentikan stream kamera (jika aktif)
+    try {
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach(track => track.stop());
+      }
+    } catch (err) {
+      console.log("Gagal mematikan sensor kamera:", err);
+    }
+
+    // Menghitung Skor & Jawaban Benar/Salah
+    let correct = 0;
+    let wrong = 0;
+    
+    QUESTIONS.forEach((q, index) => {
+      if (answers[index] === q.a) {
+        correct++;
+      } else {
+        wrong++;
+      }
+    });
+    
+    const score = correct * 2; // 2 poin per nomor benar (Maksimal 100)
+    
+    // Kirim data ke Spreadsheet
+    sendDataToSheet(score, correct, wrong);
+    
+    // Matikan mode fullscreen jika masih aktif
+    try {
+      if (document.exitFullscreen && document.fullscreenElement) {
+        document.exitFullscreen().catch(() => {});
+      }
+    } catch (e) {}
+
+    setStep('result');
+  };
+
+  const sendDataToSheet = (score, correct, wrong) => {
+    const payload = {
+      name: student.name,
+      class: student.class,
+      score: score,
+      correct: correct,
+      wrong: wrong,
+      warnings: warnings,
+      violationLogs: violationLogs
+    };
+
+    fetch(GOOGLE_SHEET_URL, {
+      method: "POST",
+      mode: "no-cors", 
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify(payload)
+    }).then(() => {
+      console.log("Data berhasil dikirim ke Google Spreadsheet.");
+    }).catch(err => {
+      console.error("Gagal mengirim data ke Spreadsheet:", err);
+    });
+  };
+
+  if (step === 'form') {
+    return (
+      <div className="min-h-screen bg-gray-50 flex flex-col items-center justify-center p-4">
+        <div className="bg-white rounded-2xl shadow-xl p-8 w-full max-w-md border border-gray-100">
+          <div className="text-center mb-6">
+            <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/6/66/Logo_Kementerian_Pendidikan_dan_Kebudayaan_Republik_Indonesia_2013.png/200px-Logo_Kementerian_Pendidikan_dan_Kebudayaan_Republik_Indonesia_2013.png" alt="Logo Kemdikbud" className="h-16 mx-auto mb-3" />
+            <h1 className="text-xl font-bold text-gray-800">SUMATIF AKHIR TAHUN</h1>
+            <h2 className="text-md font-semibold text-gray-600">SMPN 38 BANDAR LAMPUNG</h2>
+            <p className="text-xs text-blue-600 font-bold mt-2 uppercase tracking-wide">Bahasa Lampung — Kelas 7</p>
+          </div>
+
+          <div className="space-y-4">
+            <div>
+              <label className="block text-sm font-semibold text-gray-700 mb-1">Nama Lengkap Siswa</label>
+              <input 
+                type="text" 
+                className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all text-sm"
+                placeholder="Tulis nama lengkap Anda"
+                value={student.name}
+                onChange={(e) => setStudent({...student, name: e.target.value})}
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-semibold text-gray-700 mb-1">Kelas</label>
+              <select 
+                className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all text-sm"
+                value={student.class}
+                onChange={(e) => setStudent({...student, class: e.target.value})}
+              >
+                {['7 A', '7 B', '7 C', '7 D', '7 E', '7 F'].map(cls => (
+                  <option key={cls} value={cls}>Kelas {cls}</option>
+                ))}
+              </select>
+            </div>
+            
+            <div className="bg-yellow-50 border-l-4 border-yellow-400 p-4 rounded-lg text-xs text-yellow-900 leading-relaxed space-y-1">
+              <p className="font-bold flex items-center mb-1 text-sm text-yellow-950"><AlertTriangle size={15} className="mr-1.5 text-yellow-600"/> Aturan & Sistem Keamanan Ujian:</p>
+              <ul className="list-disc ml-4 space-y-1 font-medium">
+                <li>Sistem memantau kecurangan ganti tab/keluar aplikasi <b>(Maks. 3x Peringatan)</b>.</li>
+                <li>Perekaman kamera menggunakan <b>Mode Hemat RAM</b> (Anti lemot/panas untuk HP).</li>
+                <li>Jika kamera Anda rusak atau tidak memiliki izin, Anda <b>tetap bisa mengikuti ujian</b> dengan pengawasan manual.</li>
+                <li>Waktu pengerjaan adalah <b>90 menit</b>. Jika habis, jawaban otomatis tersimpan.</li>
+              </ul>
+            </div>
+
+            <button 
+              onClick={startExam}
+              className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3.5 rounded-lg flex justify-center items-center transition-all text-sm shadow-md active:scale-95"
+            >
+              <Video className="mr-2" size={18} /> Masuk & Mulai Ujian
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (step === 'exam') {
+    return (
+      <div className="min-h-screen bg-gray-50 flex flex-col relative select-none">
+        
+        {/* Header Atas */}
+        <header className="bg-white shadow-sm px-4 py-3 flex justify-between items-center sticky top-0 z-30 border-b border-gray-200">
+          <div className="flex flex-col">
+            <h1 className="font-bold text-gray-800 text-sm sm:text-base">{student.name}</h1>
+            <span className="text-xs text-gray-500 font-semibold bg-gray-100 px-2 py-0.5 rounded-full w-max mt-0.5">Kelas {student.class}</span>
+          </div>
+          
+          <div className="flex items-center gap-3">
+            {/* Indikator Peringatan */}
+            {warnings > 0 && (
+              <div className="text-xs text-red-600 font-bold bg-red-100 px-2 py-1 rounded-lg flex items-center">
+                <AlertTriangle size={13} className="mr-1 text-red-600 animate-bounce"/> Pelanggaran: {warnings}/3
+              </div>
+            )}
+            {/* Timer Sisa Waktu */}
+            <div className={`flex items-center font-mono font-bold text-sm sm:text-base px-2.5 py-1 rounded-lg ${timeLeft < 300 ? 'text-red-600 bg-red-50' : 'text-gray-700 bg-gray-100'}`}>
+              <Clock className="mr-1.5" size={16} />
+              {formatTime(timeLeft)}
+            </div>
+            {/* Tombol Grid Daftar Soal */}
+            <button 
+              onClick={() => setShowList(true)}
+              className="bg-blue-50 text-blue-600 p-2 rounded-lg hover:bg-blue-100 transition-all"
+              title="Lihat Semua Soal"
+            >
+              <List size={20} />
+            </button>
+          </div>
+        </header>
+
+        {/* Video Preview Pojok (Hanya tampil jika kamera aktif) */}
+        {isCameraActive && streamRef.current && (
+          <div className="fixed bottom-3 right-3 z-50 w-20 h-28 sm:w-24 sm:h-32 bg-black rounded-lg overflow-hidden border-2 border-red-500 shadow-lg opacity-80 pointer-events-none">
+            <video autoPlay muted playsInline ref={videoRef} className="w-full h-full object-cover transform scale-x-[-1]" />
+            <div className="absolute top-1 right-1 flex items-center bg-red-600 text-white text-[8px] px-1 rounded animate-pulse">
+              <span className="w-1 h-1 bg-white rounded-full mr-1"></span> KAMERA AKTIF
+            </div>
+          </div>
+        )}
+
+        {/* Area Utama Soal */}
+        <main className="flex-1 max-w-2xl w-full mx-auto p-4 flex flex-col justify-between">
+          <div className="bg-white rounded-xl shadow-sm p-5 border border-gray-100 flex-1 flex flex-col mb-4">
+            
+            {/* Indikator Nomor */}
+            <div className="flex justify-between items-center mb-5 pb-3 border-b border-gray-100">
+              <span className="font-semibold text-xs text-gray-500 uppercase tracking-wider bg-gray-50 px-2.5 py-1 rounded-md">
+                Nomor Soal {currentIndex + 1} dari {QUESTIONS.length}
+              </span>
+              <span className="text-xs font-semibold text-blue-600">SAT Genap Kelas 7</span>
+            </div>
+
+            {/* Pertanyaan */}
+            <p className="text-base sm:text-lg font-bold text-gray-800 mb-5 leading-relaxed">
+              {QUESTIONS[currentIndex].q}
+            </p>
+
+            {/* Pilihan Ganda */}
+            <div className="space-y-3 flex-1">
+              {QUESTIONS[currentIndex].o.map((opt, i) => (
+                <button
+                  key={i}
+                  onClick={() => handleSelectAnswer(opt)}
+                  className={`w-full text-left p-3.5 rounded-lg border-2 text-sm sm:text-base font-medium transition-all flex items-start gap-2.5 ${
+                    answers[currentIndex] === opt 
+                      ? 'border-blue-500 bg-blue-50/50 text-blue-900 font-bold' 
+                      : 'border-gray-200 hover:border-gray-300 bg-white text-gray-700'
+                  }`}
+                >
+                  <span className={`inline-flex items-center justify-center w-6 h-6 rounded-full text-xs font-bold border shrink-0 ${
+                    answers[currentIndex] === opt ? 'bg-blue-600 text-white border-blue-600' : 'bg-gray-100 text-gray-500 border-gray-300'
+                  }`}>
+                    {['A', 'B', 'C', 'D'][i]}
+                  </span>
+                  <span className="leading-tight pt-0.5">{opt}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Pengendali Navigasi Bawah */}
+          <div className="flex gap-2.5 justify-between items-center">
+            <button
+              onClick={() => setCurrentIndex(prev => Math.max(0, prev - 1))}
+              disabled={currentIndex === 0}
+              className={`flex items-center px-4 py-2.5 rounded-lg font-bold text-sm transition-all ${
+                currentIndex === 0 ? 'bg-gray-200 text-gray-400 cursor-not-allowed' : 'bg-gray-800 text-white hover:bg-gray-700'
+              }`}
+            >
+              <ChevronLeft size={16} className="mr-1" /> Sebelumnya
+            </button>
+
+            {/* Tombol Selesai Ujian Selalu Dapat Diakses */}
+            <button
+              onClick={() => handleFinishExam(false)}
+              className="flex items-center px-4 py-2.5 bg-green-600 text-white rounded-lg font-bold text-sm hover:bg-green-700 transition-all shadow-md shadow-green-100"
+            >
+              Selesai Ujian <Send size={15} className="ml-1.5" />
+            </button>
+
+            <button
+              onClick={() => setCurrentIndex(prev => Math.min(QUESTIONS.length - 1, prev + 1))}
+              disabled={currentIndex === QUESTIONS.length - 1}
+              className={`flex items-center px-4 py-2.5 rounded-lg font-bold text-sm transition-all ${
+                currentIndex === QUESTIONS.length - 1 ? 'bg-gray-200 text-gray-400 cursor-not-allowed' : 'bg-blue-600 text-white hover:bg-blue-700'
+              }`}
+            >
+              Selanjutnya <ChevronRight size={16} className="ml-1" />
+            </button>
+          </div>
+        </main>
+
+        {/* Modal Overlay Daftar Soal */}
+        {showList && (
+          <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
+            <div className="bg-white rounded-2xl shadow-2xl p-5 max-w-md w-full border border-gray-100">
+              
+              <div className="flex justify-between items-center mb-4">
+                <div>
+                  <h3 className="font-bold text-base text-gray-800">Navigasi Lembar Soal</h3>
+                  <p className="text-xs text-gray-400 font-medium">Hijau: Terjawab | Putih: Belum diisi</p>
+                </div>
+                <button 
+                  onClick={() => setShowList(false)} 
+                  className="text-gray-400 hover:text-red-500 transition-colors p-1"
+                >
+                  <XCircle size={22} />
+                </button>
+              </div>
+
+              {/* Grid Soal */}
+              <div className="grid grid-cols-5 gap-2 overflow-y-auto max-h-72 p-1 border border-gray-100 rounded-lg bg-gray-50/50 mb-4">
+                {QUESTIONS.map((_, idx) => (
+                  <button
+                    key={idx}
+                    onClick={() => {
+                      setCurrentIndex(idx);
+                      setShowList(false);
+                    }}
+                    className={`h-9 rounded-lg font-bold text-xs border flex items-center justify-center transition-all ${
+                      answers[idx] !== undefined && answers[idx] !== null && answers[idx] !== ''
+                        ? 'bg-green-500 text-white border-green-600 shadow-sm shadow-green-100' 
+                        : 'bg-white text-gray-700 border-gray-200 hover:border-gray-300'
+                    } ${idx === currentIndex ? 'ring-2 ring-blue-500 ring-offset-2 scale-95' : ''}`}
+                  >
+                    {idx + 1}
+                  </button>
+                ))}
+              </div>
+
+              {/* Pintasan Selesai Ujian dari Dalam Lembar Soal */}
+              <button
+                onClick={() => {
+                  setShowList(false);
+                  handleFinishExam(false);
+                }}
+                className="w-full py-2.5 bg-green-600 text-white font-bold text-sm rounded-lg hover:bg-green-700 transition-all flex items-center justify-center gap-1.5 shadow-md shadow-green-100"
+              >
+                <CheckCircle size={16} /> Kumpulkan & Selesaikan Ujian
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // Halaman Skor dan Review Pembahasan Ujian
+  const correctCount = Object.keys(answers).filter(k => answers[k] === QUESTIONS[k].a).length;
+  const score = correctCount * 2; // Poin per nomor bernilai 2
+
+  return (
+    <div className="min-h-screen bg-gray-50 p-4 font-sans pb-12">
+      <div className="max-w-2xl mx-auto space-y-5">
+        
+        {/* Ringkasan Nilai Akhir */}
+        <div className="bg-white rounded-2xl shadow-sm p-6 text-center border border-gray-100">
+          <CheckCircle className="text-green-500 h-12 w-12 mx-auto mb-2" />
+          <h1 className="text-xl font-bold text-gray-800">UJIAN SELESAI DIKUMPULKAN</h1>
+          <p className="text-xs text-gray-500 font-medium">Terima kasih telah berpartisipasi dengan jujur.</p>
+          
+          <div className="border-t border-b border-gray-100 py-3.5 my-4 flex justify-between items-center text-left px-2">
+            <div>
+              <p className="text-xs text-gray-400 font-bold">NAMA LENGKAP</p>
+              <p className="text-sm font-bold text-gray-800">{student.name}</p>
+            </div>
+            <div className="text-right">
+              <p className="text-xs text-gray-400 font-bold">KELAS / JURUSAN</p>
+              <p className="text-sm font-bold text-gray-800">Kelas {student.class}</p>
+            </div>
+          </div>
+          
+          <div className="grid grid-cols-3 gap-3 mb-4">
+            <div className="bg-blue-50/50 p-3 rounded-xl border border-blue-100/50">
+              <p className="text-[10px] text-blue-600 font-bold uppercase tracking-wider">Nilai Akhir</p>
+              <p className="text-2xl font-black text-blue-700 mt-0.5">{score}</p>
+            </div>
+            <div className="bg-green-50/50 p-3 rounded-xl border border-green-100/50">
+              <p className="text-[10px] text-green-600 font-bold uppercase tracking-wider">Benar</p>
+              <p className="text-2xl font-black text-green-700 mt-0.5">{correctCount}</p>
+            </div>
+            <div className="bg-red-50/50 p-3 rounded-xl border border-red-100/50">
+              <p className="text-[10px] text-red-600 font-bold uppercase tracking-wider">Salah / Kosong</p>
+              <p className="text-2xl font-black text-red-700 mt-0.5">{QUESTIONS.length - correctCount}</p>
+            </div>
+          </div>
+
+          {/* Detail Pelanggaran Pengawasan */}
+          <div className="bg-gray-50 rounded-xl p-4 text-left border border-gray-200">
+            <h3 className="font-bold flex items-center text-xs text-gray-800 mb-1.5 uppercase tracking-wide">
+              <AlertTriangle className="text-yellow-500 mr-1.5" size={15}/> 
+              Log Pengawasan Proctoring
+            </h3>
+            <p className="text-[11px] text-gray-500 mb-2">Video rekaman ujian telah diunduh otomatis di folder Download / Unduhan perangkat Anda.</p>
+            {violationLogs.length === 0 ? (
+              <p className="text-green-600 text-xs font-bold flex items-center">
+                <CheckCircle size={14} className="mr-1"/> Hebat! Ujian selesai tanpa adanya pelanggaran yang terdeteksi.
+              </p>
+            ) : (
+              <ul className="text-xs text-red-600 list-disc ml-4 space-y-1 font-semibold">
+                {violationLogs.map((log, i) => (
+                  <li key={i}>{log}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+
+        {/* Panel Evaluasi Soal */}
+        <div className="bg-white rounded-2xl shadow-sm p-5 border border-gray-100">
+          <h2 className="text-base font-bold text-gray-800 mb-4 border-b pb-2">Kunci Jawaban & Alasan Pembahasan</h2>
+          <div className="space-y-4">
+            {QUESTIONS.map((q, i) => {
+              const uAns = answers[i];
+              const isCorrect = uAns === q.a;
+              
+              return (
+                <div key={i} className={`p-4 rounded-xl border-l-4 text-xs sm:text-sm ${isCorrect ? 'border-green-500 bg-green-50/20' : 'border-red-500 bg-red-50/20'}`}>
+                  <p className="font-bold text-gray-800 mb-1.5">
+                    {i + 1}. {q.q}
+                  </p>
+                  
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-2">
+                    <div>
+                      <span className="text-gray-400 text-[11px] font-semibold">Jawaban Anda:</span>
+                      <p className={`font-bold mt-0.5 ${isCorrect ? 'text-green-600' : 'text-red-600'}`}>
+                        {uAns || <span className="italic text-gray-400 font-medium">Tidak ada jawaban</span>}
+                      </p>
+                    </div>
+                    {!isCorrect && (
+                      <div>
+                        <span className="text-gray-400 text-[11px] font-semibold">Jawaban Benar:</span>
+                        <p className="font-bold text-green-600 mt-0.5">{q.a}</p>
+                      </div>
+                    )}
+                  </div>
+                  
+                  <div className="mt-2 text-xs bg-white/70 p-3 rounded-lg border border-gray-100 text-gray-600 leading-relaxed">
+                    <span className="font-bold text-blue-800 text-[10px] uppercase tracking-wider block mb-0.5">Penjelasan Soal:</span>
+                    {q.e}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+      </div>
+    </div>
+  );
+}
